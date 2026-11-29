@@ -1,6 +1,6 @@
 import WebSocket from "ws";
 import type { Candle, SymbolInfo, Ticker, Timeframe } from "@alpha/shared";
-import type { MarketProvider } from "./types.js";
+import type { MarketProvider, Trade, OrderBook } from "./types.js";
 
 const FAPI = "https://fapi.binance.com";
 const WSS = "wss://fstream.binance.com/ws";
@@ -120,6 +120,43 @@ export class BinanceProvider implements MarketProvider {
     const listeners: Set<(c: Candle) => void> = (ws as any).__listeners;
     listeners.add(onCandle);
     return () => { listeners.delete(onCandle); };
+  }
+
+  async getTrades(symbol: string, limit: number, fromTime?: number): Promise<Trade[]> {
+    const params = new URLSearchParams({ symbol, limit: String(Math.min(limit, 1000)) });
+    if (fromTime) params.set("fromId", String(fromTime));
+    const raw = await fetchJson<any[]>(`${FAPI}/fapi/v1/aggTrades?${params}`);
+    return raw.map((t) => ({
+      time: Math.floor(t.T / 1000),
+      price: parseFloat(t.p),
+      qty: parseFloat(t.q),
+      isBuyerMaker: !!t.m,
+    }));
+  }
+
+  async getOrderBook(symbol: string, depth = 500): Promise<OrderBook> {
+    const raw = await fetchJson<any>(`${FAPI}/fapi/v1/depth?symbol=${symbol}&limit=${Math.min(depth, 1000)}`);
+    return {
+      bids: raw.bids.map((b: any[]) => ({ price: parseFloat(b[0]), qty: parseFloat(b[1]) })),
+      asks: raw.asks.map((a: any[]) => ({ price: parseFloat(a[0]), qty: parseFloat(a[1]) })),
+      ts: Math.floor(raw.E / 1000),
+    };
+  }
+
+  subscribeTrades(symbol: string, onTrade: (t: Trade) => void): () => void {
+    const ws = new WebSocket(`${WSS}/${symbol.toLowerCase()}@aggTrade`);
+    const listeners = new Set<(t: Trade) => void>();
+    (ws as any).__tradeListeners = listeners;
+    ws.on("message", (data) => {
+      try {
+        const msg = JSON.parse(data.toString());
+        if (msg.e !== "aggTrade") return;
+        const t: Trade = { time: Math.floor(msg.T / 1000), price: parseFloat(msg.p), qty: parseFloat(msg.q), isBuyerMaker: !!msg.m };
+        for (const l of listeners) l(t);
+      } catch { /* ignore */ }
+    });
+    listeners.add(onTrade);
+    return () => { listeners.delete(onTrade); if (listeners.size === 0) ws.close(); };
   }
 
   subscribeTickers(onTicker: (t: Ticker) => void): () => void {

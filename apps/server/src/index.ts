@@ -17,6 +17,9 @@ import { billingRouter } from "./routes/billing.js";
 import { paymentsRouter } from "./routes/payments.js";
 import { adminRouter } from "./routes/admin.js";
 import { aiRouter } from "./routes/ai.js";
+import { footprintRouter } from "./routes/footprint.js";
+import { pineRouter } from "./routes/pine.js";
+import { liquidityRouter } from "./routes/liquidity.js";
 
 const app = express();
 app.use(helmet({ crossOriginResourcePolicy: false }));
@@ -35,6 +38,9 @@ app.use("/api/billing", billingRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/ai", aiRouter);
+app.use("/api/footprint", footprintRouter);
+app.use("/api/pine", pineRouter);
+app.use("/api/liquidity", liquidityRouter);
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

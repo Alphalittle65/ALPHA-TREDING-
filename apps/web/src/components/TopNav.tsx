@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth, isProPlan } from "../store/auth";
 import { useChart } from "../store/chart";
-import type { DataSource } from "@alpha/shared";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+
+type Status = "LIVE" | "DEMO" | "DISCONNECTED";
 
 function Logo() {
   return (
@@ -25,15 +26,26 @@ export default function TopNav() {
   const nav = useNavigate();
   const theme = useChart((s) => s.theme);
   const setTheme = useChart((s) => s.setTheme);
-  const [source, setSource] = useState<DataSource>("DEMO");
+  const [status, setStatus] = useState<Status>("DEMO");
 
-  useEffect(() => { api<{ source: DataSource }>("/market/source").then((r) => setSource(r.source)).catch(() => {}); }, []);
+  useEffect(() => {
+    const load = () => api<{ status: Status }>("/market/status").then((r) => setStatus(r.status)).catch(() => setStatus("DISCONNECTED"));
+    load();
+    const t = setInterval(load, 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  const statusBadge = status === "LIVE"
+    ? <span className="badge bg-up/20 text-up" title="Connected to real Binance USDⓈ-M Futures">● LIVE</span>
+    : status === "DEMO"
+    ? <span className="badge badge-demo" title="Synthetic demo data — live Binance not configured">DEMO DATA</span>
+    : <span className="badge bg-down/20 text-down" title="Binance unreachable">DISCONNECTED</span>;
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-bg-line bg-bg-panel px-3">
       <div className="flex items-center gap-4">
         <Link to="/"><Logo /></Link>
-        {source === "DEMO" && <span className="badge badge-demo" title="Synthetic data — live Binance is unavailable in this environment">DEMO DATA</span>}
+        {statusBadge}
       </div>
       <nav className="flex items-center gap-1 text-sm">
         {user ? (

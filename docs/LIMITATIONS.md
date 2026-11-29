@@ -3,31 +3,43 @@
 Powered by Sasith. Delivered honestly.
 
 ## Data honesty
-- **No fabricated market data.** When `MARKET_DATA_SOURCE=DEMO` the UI shows a
-  **DEMO DATA** badge and every kline response is tagged `source: "DEMO"`. Synthetic
-  data is for offline/dev use only and is never labelled as live Binance.
-- **No fabricated heatmaps / liquidations.** Liquidation & liquidity heatmaps and DOM
-  require a stored historical order-book/trade pipeline that is not bundled. The UI
-  does not invent clusters. Historical reconstruction needs data collected over time.
-- **Footprint** can be reconstructed from Binance aggregate trades (price/size/aggressor),
-  but public data does not expose full historical order-book events or participant
-  identities. The advanced footprint grid is scaffolded, not complete.
+- **No fabricated market data.** The TopNav shows an honest **LIVE / DEMO / DISCONNECTED**
+  status badge driven by `/market/status`, which actually probes Binance reachability.
+  When `MARKET_DATA_SOURCE=DEMO` the badge reads **DEMO DATA** and every kline response
+  is tagged `source: "DEMO"`. There is **no silent fallback** from LIVE to DEMO.
+- **No fabricated heatmaps / liquidations.** The liquidity heatmap is aggregated only
+  from **observed** Binance depth snapshots collected by this server (ring buffer). The
+  DOM ladder is real observed depth. Liquidation clusters are **ESTIMATED** from a
+  leverage scenario and clearly labelled `estimated: true` — never presented as real
+  exchange data. A historical liquidation archive requires a stored data pipeline.
+- **Footprint** is reconstructed from real public Binance aggregate trades
+  (price/size/aggressor) — Bid/Ask, Delta, CVD, imbalances, POC, value area, and
+  heuristic absorption/exhaustion. Public data does not expose full historical
+  order-book events or participant identities; the coverage note states this.
 
 ## Binance access
 - Binance USDⓈ-M endpoints may be geo-blocked (the reference sandbox returns 403).
-  Set `MARKET_DATA_SOURCE=BINANCE` in a permitted region for real data.
+  Set `MARKET_DATA_SOURCE=BINANCE` in a permitted region for real data. The status
+  badge will read **DISCONNECTED** if Binance is unreachable (no silent DEMO swap).
 
 ## Pine Script
-- The Studio stores/loads scripts but does **not** ship a complete Pine execution VM.
-  It is a documented compatibility stub, not full TradingView Pine compatibility.
+- Ships a **secure sandbox** (child process, 1.5s timeout, 128MB cap, no fs/net in the
+  untrusted scope) and a **syntax validator** with line-numbered errors. It implements
+  an incremental v3–v6 subset (ta.ema/sma/rma/wma/hma/rsi/atr/change/highest/lowest/
+  crossover/cum, math.*, plot). It is **not** full TradingView Pine compatibility;
+  unsupported features (arrays/matrices/varip/library) produce clear errors.
 
 ## Charts
-- Separate indicator panes are simplified; overlay indicators are fully rendered.
+- Separate indicator panes are fully rendered as synchronized sub-charts; overlay
+  indicators render on the main chart. Chart templates save/load chart-type + indicators.
 - Pro chart types (Footprint/TPO/Volume Profile) show a PRO gate/note.
 
 ## Drawings
-- Click-to-create for lines/rects/ellipses/text with DB persistence and SVG overlay.
-  Resize handles, grouping, templates, and full undo/redo are pending.
+- Full interaction: draw, select, drag, multi-select (Ctrl), delete, hit-test, object
+  tree (hide/lock/delete/duplicate), magnet (OHLC snap), stay-in-drawing, undo/redo,
+  keyboard shortcuts, and drawing templates. DB persistence per symbol/timeframe.
+- Some advanced pattern tools share a generic line/path render; resize handles and
+  grouping are minimal.
 
 ## Payments
 - Card activation requires PayHere (or another gateway) credentials + a reachable

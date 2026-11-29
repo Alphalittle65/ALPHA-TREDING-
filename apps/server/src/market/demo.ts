@@ -81,6 +81,30 @@ export class DemoProvider implements MarketProvider {
     return candles.slice(-total);
   }
 
+  async getTrades(symbol: string, limit: number): Promise<import("./types.js").Trade[]> {
+    const base = this.basePrices.get(symbol) ?? 100;
+    const rnd = mulberry32(hashStr(symbol + "trades"));
+    const now = Math.floor(Date.now() / 1000);
+    const out: import("./types.js").Trade[] = [];
+    let price = base;
+    for (let i = 0; i < Math.min(limit, 1000); i++) {
+      price = Math.max(base * 0.2, price + (rnd() - 0.5) * base * 0.0006);
+      out.push({ time: now - i, price, qty: rnd() * base * 0.05, isBuyerMaker: rnd() > 0.5 });
+    }
+    return out;
+  }
+
+  async getOrderBook(symbol: string, depth = 100): Promise<import("./types.js").OrderBook> {
+    const base = this.basePrices.get(symbol) ?? 100;
+    const rnd = mulberry32(hashStr(symbol + "ob"));
+    const bids = [], asks = [];
+    for (let i = 0; i < depth; i++) {
+      bids.push({ price: base - i * base * 0.0005, qty: rnd() * base * 0.2 });
+      asks.push({ price: base + i * base * 0.0005, qty: rnd() * base * 0.2 });
+    }
+    return { bids, asks, ts: Math.floor(Date.now() / 1000) };
+  }
+
   subscribeKlines(symbol: string, tf: Timeframe, onCandle: (c: Candle) => void): () => void {
     const key = `${symbol}:${tf}`;
     const step = TF_SECONDS[tf];

@@ -11,6 +11,13 @@ export interface ActiveIndicator {
   colors: Record<string, string>;
 }
 
+export interface ChartTemplate {
+  id: string;
+  name: string;
+  chartType: ChartType;
+  indicators: ActiveIndicator[];
+}
+
 interface ChartState {
   symbol: string;
   timeframe: Timeframe;
@@ -19,6 +26,7 @@ interface ChartState {
   watchlist: string[];
   favorites: string[];
   theme: "dark" | "light";
+  templates: ChartTemplate[];
   setSymbol: (s: string) => void;
   setTimeframe: (t: Timeframe) => void;
   setChartType: (c: ChartType) => void;
@@ -28,6 +36,9 @@ interface ChartState {
   setWatchlist: (w: string[]) => void;
   toggleFavorite: (id: string) => void;
   setTheme: (t: "dark" | "light") => void;
+  saveTemplate: (name: string) => void;
+  loadTemplate: (id: string) => void;
+  deleteTemplate: (id: string) => void;
 }
 
 export const useChart = create<ChartState>((set) => ({
@@ -38,6 +49,7 @@ export const useChart = create<ChartState>((set) => ({
   watchlist: ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"],
   favorites: [],
   theme: "dark",
+  templates: [],
   setSymbol: (symbol) => set({ symbol }),
   setTimeframe: (timeframe) => set({ timeframe }),
   setChartType: (chartType) => set({ chartType }),
@@ -47,4 +59,7 @@ export const useChart = create<ChartState>((set) => ({
   setWatchlist: (watchlist) => set({ watchlist }),
   toggleFavorite: (id) => set((s) => ({ favorites: s.favorites.includes(id) ? s.favorites.filter((x) => x !== id) : [...s.favorites, id] })),
   setTheme: (theme) => set({ theme }),
+  saveTemplate: (name) => set((s) => ({ templates: [...s.templates, { id: `tpl${Date.now()}`, name, chartType: s.chartType, indicators: JSON.parse(JSON.stringify(s.indicators)) }] })),
+  loadTemplate: (id) => set((s) => { const t = s.templates.find((x) => x.id === id); return t ? { chartType: t.chartType, indicators: JSON.parse(JSON.stringify(t.indicators)) } : {}; }),
+  deleteTemplate: (id) => set((s) => ({ templates: s.templates.filter((t) => t.id !== id) })),
 }));

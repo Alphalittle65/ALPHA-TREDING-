@@ -4,47 +4,63 @@ import Watchlist from "../components/Watchlist";
 import DrawingToolbar from "../components/DrawingToolbar";
 import IndicatorPanel from "../components/IndicatorPanel";
 import PaperPanel from "../components/PaperPanel";
+import ObjectTree from "../components/ObjectTree";
+import FootprintPanel from "../components/FootprintPanel";
+import LiquidityPanel from "../components/LiquidityPanel";
 import { useChart } from "../store/chart";
+import { useDrawings } from "../store/drawings";
 import { useAuth } from "../store/auth";
 import { CHART_TYPES, TIMEFRAMES, type ChartType, type Timeframe, type Candle } from "@alpha/shared";
 import { api } from "../lib/api";
-import type { DrawingObject, DrawingTool } from "../lib/drawings";
+import type { DrawingObject } from "../lib/drawings";
 
 export default function ChartPage() {
   const { symbol, timeframe, chartType, setSymbol, setTimeframe, setChartType } = useChart();
   const { user } = useAuth();
-  const [panel, setPanel] = useState<"none" | "indicators" | "paper">("none");
-  const [activeTool, setActiveTool] = useState("crosshair");
-  const [drawings, setDrawings] = useState<DrawingObject[]>([]);
+  const drawings = useDrawings();
+  const [panel, setPanel] = useState<"none" | "indicators" | "paper" | "tree" | "footprint" | "liquidity">("none");
   const [selectedCandle, setSelectedCandle] = useState<Candle | null>(null);
   const [replay, setReplay] = useState<number | null>(null);
   const [showChartTypes, setShowChartTypes] = useState(false);
 
+  // Load drawings from DB on symbol/tf change into the store.
   useEffect(() => {
-    api<DrawingObject[]>(`/drawings?symbol=${symbol}&timeframe=${timeframe}`).then((items) => {
-      setDrawings(items.map((i: any) => ({ id: i.id, tool: i.tool, kind: "line", points: JSON.parse(i.payload).points ?? [], style: JSON.parse(i.payload).style ?? { color: "#7c5cff", width: 2, lineStyle: 0 } })));
+    api<any[]>(`/drawings?symbol=${symbol}&timeframe=${timeframe}`).then((items) => {
+      const objs: DrawingObject[] = items.map((i) => {
+        const p = JSON.parse(i.payload || "{}");
+        return { id: i.id, tool: i.tool, kind: p.kind ?? "line", points: p.points ?? [], style: p.style ?? { color: "#7c5cff", width: 2, lineStyle: 0 }, hidden: i.hidden, locked: i.locked };
+      });
+      drawings.setObjects(objs);
     }).catch(() => {});
   }, [symbol, timeframe]);
 
-  async function addDrawing(tool: DrawingTool, candle: Candle) {
-    const obj: DrawingObject = { id: `d${Date.now()}`, tool: tool.id, kind: tool.kind, points: [{ time: candle.time, price: candle.close }], style: { color: "#7c5cff", width: 2, lineStyle: 0 } };
-    setDrawings((d) => [...d, obj]);
-    try { await api("/drawings", { method: "POST", body: JSON.stringify({ symbol, timeframe, tool: tool.id, payload: JSON.stringify({ points: obj.points, style: obj.style }) }) }); } catch {}
+  // Persist a newly committed drawing to the DB.
+  async function persistDrawing(o: DrawingObject) {
+    try { await api("/drawings", { method: "POST", body: JSON.stringify({ symbol, timeframe, tool: o.tool, payload: JSON.stringify({ kind: o.kind, points: o.points, style: o.style }) }) }); } catch {}
   }
 
-  function onCandleClick(c: Candle) {
-    setSelectedCandle(c);
-    const tool = { id: activeTool, kind: "line" } as DrawingTool;
-    if (activeTool !== "crosshair") addDrawing(tool, c);
-  }
+  function onCandleClick(c: Candle) { setSelectedCandle(c); }
+
+  // Keyboard shortcuts: undo/redo, delete selected, escape to select tool.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? drawings.redo() : drawings.undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); drawings.redo(); }
+      else if ((e.key === "Delete" || e.key === "Backspace") && drawings.selected.length) { e.preventDefault(); drawings.removeSelected(); }
+      else if (e.key === "Escape") { drawings.clearSelection(); drawings.setActiveTool("crosshair"); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [drawings]);
 
   const isPro = user?.plan === "PRO_ACTIVE" || user?.plan === "TRIAL";
 
   return (
     <div className="flex h-full min-h-0">
-      <DrawingToolbar active={activeTool} onPick={(t) => setActiveTool(t.id)} />
+      <DrawingToolbar active={drawings.activeTool} onPick={(t) => drawings.setActiveTool(t.id)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Toolbar */}
         <div className="flex h-10 shrink-0 items-center gap-1 border-b border-bg-line bg-bg-panel px-2">
           <div className="relative">
             <button onClick={() => setShowChartTypes((v) => !v)} className="btn btn-outline text-xs">{chartType} ▾</button>
@@ -62,18 +78,26 @@ export default function ChartPage() {
           <select className="rounded bg-bg-elevated px-2 py-1 text-xs" value={timeframe} onChange={(e) => setTimeframe(e.target.value as Timeframe)}>
             {TIMEFRAMES.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
+          <button onClick={() => drawings.undo()} className="btn btn-ghost text-xs" title="Undo (Ctrl+Z)">↶</button>
+          <button onClick={() => drawings.redo()} className="btn btn-ghost text-xs" title="Redo (Ctrl+Y)">↷</button>
+          <button onClick={drawings.toggleMagnet} className={`btn text-xs ${drawings.magnet ? "bg-accent-cyan/20 text-accent-cyan" : "btn-ghost"}`} title="Magnet mode">🧲</button>
+          <button onClick={() => setPanel(panel === "tree" ? "none" : "tree")} className={`btn text-xs ${panel === "tree" ? "bg-accent-violet/20 text-accent-violet" : "btn-ghost"}`}>Objects</button>
           <button onClick={() => setPanel(panel === "indicators" ? "none" : "indicators")} className={`btn text-xs ${panel === "indicators" ? "bg-accent-violet/20 text-accent-violet" : "btn-ghost"}`}>Indicators</button>
+          <button onClick={() => setPanel(panel === "footprint" ? "none" : "footprint")} className={`btn text-xs ${panel === "footprint" ? "bg-accent-violet/20 text-accent-violet" : "btn-ghost"}`}>Footprint</button>
+          <button onClick={() => setPanel(panel === "liquidity" ? "none" : "liquidity")} className={`btn text-xs ${panel === "liquidity" ? "bg-accent-violet/20 text-accent-violet" : "btn-ghost"}`}>DOM</button>
           <button onClick={() => setPanel(panel === "paper" ? "none" : "paper")} className="btn btn-ghost text-xs">Trade</button>
-          <button onClick={() => { setReplay(replay ? null : Date.now() / 1000 - 3600); }} className="btn btn-ghost text-xs">{replay ? "Exit Replay" : "Bar Replay"}</button>
+          <button onClick={() => setReplay(replay ? null : Date.now() / 1000 - 3600)} className="btn btn-ghost text-xs">{replay ? "Exit Replay" : "Bar Replay"}</button>
           <div className="ml-auto flex items-center gap-1">
             {selectedCandle && <span className="hidden text-[10px] text-slate-500 md:inline">O {selectedCandle.open.toFixed(2)} H {selectedCandle.high.toFixed(2)} L {selectedCandle.low.toFixed(2)} C {selectedCandle.close.toFixed(2)}</span>}
           </div>
         </div>
-        {/* Chart + right panels */}
         <div className="flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1"><ChartView drawings={drawings} onDrawingsChange={setDrawings} onCandleClick={onCandleClick} replayLimit={replay ?? undefined} /></div>
+          <div className="min-w-0 flex-1"><ChartView onCandleClick={onCandleClick} replayLimit={replay ?? undefined} onCommit={persistDrawing} /></div>
           {panel === "indicators" && <IndicatorPanel onClose={() => setPanel("none")} />}
           {panel === "paper" && <PaperPanel onClose={() => setPanel("none")} />}
+          {panel === "tree" && <ObjectTree onClose={() => setPanel("none")} />}
+          {panel === "footprint" && <FootprintPanel onClose={() => setPanel("none")} />}
+          {panel === "liquidity" && <LiquidityPanel onClose={() => setPanel("none")} />}
         </div>
       </div>
       <div className="hidden w-64 shrink-0 border-l border-bg-line lg:block"><Watchlist /></div>
