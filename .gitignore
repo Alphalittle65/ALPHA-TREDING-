@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+*.log
+.env
+.env.local
+apps/server/prisma/dev.db
+apps/server/prisma/*.db
+apps/server/dist/
+apps/web/dist/
+apps/desktop/dist/
+apps/mobile/android/
+apps/mobile/ios/
+.DS_Store
+coverage/
+.turbo/
+*.tsbuildinfo

@@ -1,0 +1,25 @@
+# ALPHA TRADING server image
+FROM node:20-alpine AS base
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS deps
+COPY pnpm-workspace.yaml package.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/server/package.json apps/server/
+RUN pnpm install --frozen-lockfile || pnpm install
+
+FROM deps AS build
+COPY packages/shared packages/shared
+COPY apps/server apps/server
+RUN pnpm --filter @alpha/shared build || true
+RUN pnpm --filter @alpha/server prisma generate
+RUN pnpm --filter @alpha/server build
+
+FROM base AS run
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/packages ./packages
+COPY --from=build /app/apps/server ./apps/server
+WORKDIR /app/apps/server
+EXPOSE 4000
+CMD ["sh", "-c", "pnpm prisma db push && node dist/index.js"]

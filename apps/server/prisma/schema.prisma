@@ -1,0 +1,143 @@
+// ALPHA TRADING — Prisma schema. Powered by Sasith.
+// Dev default: SQLite. Production: switch provider to postgresql (see .env.example).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String
+  passwordHash  String
+  role          String    @default("USER") // USER | SUPER_ADMIN
+  plan          String    @default("FREE") // FREE|TRIAL|PRO_ACTIVE|PAYMENT_PENDING|EXPIRED|CANCELLED|SUSPENDED
+  avatarUrl     String?
+  emailVerified Boolean   @default(false)
+  trialEndsAt   DateTime?
+  proExpiresAt  DateTime?
+  suspended     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions      Session[]
+  payments      Payment[]
+  drawings      Drawing[]
+  scripts       Script[]
+  watchlists    WatchlistItem[]
+  paperAccounts PaperAccount[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshHash  String
+  userAgent    String?
+  ip           String?
+  revoked      Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  userId        String
+  method        String   // CARD | BANK_TRANSFER | ADMIN_GRANT
+  amount        Float
+  currency      String   @default("USD")
+  status        String   @default("PENDING") // PENDING|SUCCESS|FAILED|REJECTED|REFUNDED
+  reference     String?
+  receiptUrl    String?
+  note          String?
+  providerRef   String?
+  createdAt     DateTime @default(now())
+  reviewedAt    DateTime?
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([status])
+}
+
+model Drawing {
+  id          String   @id @default(cuid())
+  userId      String
+  symbol      String
+  timeframe   String
+  tool        String
+  payload     String   // JSON serialized drawing geometry/style
+  hidden      Boolean  @default(false)
+  locked      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, symbol, timeframe])
+}
+
+model Script {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String
+  code        String
+  version     String   @default("v5")
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model WatchlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  symbol    String
+  sortOrder Int      @default(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, symbol])
+}
+
+model PaperAccount {
+  id           String   @id @default(cuid())
+  userId       String
+  name         String   @default("Default")
+  balance      Float    @default(100000)
+  startingBal  Float    @default(100000)
+  feeRate      Float    @default(0.0004)
+  state        String   @default("{}") // JSON: positions, orders, history
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([userId])
+  @@index([action])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

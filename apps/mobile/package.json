@@ -1,0 +1,22 @@
+{
+  "name": "@alpha/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ALPHA TRADING Mobile (Capacitor) — Powered by Sasith",
+  "scripts": {
+    "build:web": "pnpm --filter @alpha/web build",
+    "sync": "cap sync",
+    "add:android": "cap add android",
+    "open:android": "cap open android",
+    "build:android": "cd android && ./gradlew assembleDebug",
+    "build:apk": "cd android && ./gradlew assembleRelease",
+    "typecheck": "echo \"(mobile) capacitor config\"",
+    "lint": "echo \"(mobile) lint skipped\"",
+    "build": "echo \"(mobile) use build:apk\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/cli": "^6.2.0"
+  }
+}

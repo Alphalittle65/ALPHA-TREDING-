@@ -1,0 +1,39 @@
+{
+  "name": "@alpha/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ALPHA TRADING Desktop (Electron) — Powered by Sasith",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build:web": "pnpm --filter @alpha/web build",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "typecheck": "echo \"(desktop) plain JS\"",
+    "lint": "echo \"(desktop) lint skipped\"",
+    "build": "echo \"(desktop) use dist:win\""
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ai.sasith.alphatrading",
+    "productName": "ALPHA TRADING",
+    "files": ["main.js", "preload.js", "assets/**/*"],
+    "extraMetadata": { "main": "main.js" },
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ALPHA TRADING"
+    },
+    "mac": { "target": ["dmg"], "category": "public.app-category.finance" },
+    "linux": { "target": ["AppImage"], "category": "Finance" }
+  }
+}

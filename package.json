@@ -1,0 +1,23 @@
+{
+  "name": "alpha-trading",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ALPHA TRADING — Professional Trading Intelligence. Powered by Sasith.",
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "db:push": "pnpm --filter @alpha/server db:push",
+    "db:migrate": "pnpm --filter @alpha/server db:migrate",
+    "db:seed": "pnpm --filter @alpha/server db:seed",
+    "setup": "pnpm install && pnpm db:push && pnpm db:seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}
